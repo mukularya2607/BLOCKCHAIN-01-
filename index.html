@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EduChain: learn how a crypto wallet and exchange work</title>
+<style>
+:root{
+  --paper:#f2f4f0; --panel:#ffffff; --ink:#16242b; --muted:#5d6e75; --line:#d3dbd6;
+  --coin:#b9780f; --coin-soft:#f7ecd5; --ok:#2c7a56; --ok-soft:#dff0e7; --bad:#b0392a; --bad-soft:#f8e1dc;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --paper:#12191d; --panel:#1b252a; --ink:#e8eeea; --muted:#93a4ab; --line:#33444b;
+         --coin:#e2a53b; --coin-soft:#3a2f17; --ok:#58c08f; --ok-soft:#173326; --bad:#ef7d6c; --bad-soft:#3b1f1b; }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-weight:700;margin:0}
+h1{font-size:1.7rem;letter-spacing:-.01em}
+h2{font-size:1.15rem;margin-bottom:.6rem}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:1.2rem 1rem 3rem}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem 1rem;margin-bottom:1rem}
+header p{margin:0;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:1rem;margin-top:1rem}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.stack{display:flex;flex-direction:column;gap:1rem;min-width:0}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:.45rem .9rem}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.buy{background:var(--ok);border-color:var(--ok);color:#fff}
+button.sell{background:var(--bad);border-color:var(--bad);color:#fff}
+button.gold{background:var(--coin);border-color:var(--coin);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--coin);outline-offset:2px}
+input{font:inherit;width:100%;padding:.45rem .6rem;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+label{display:block;font-size:.85rem;color:var(--muted);margin:.5rem 0 .2rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.addr{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;word-break:break-all;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:.35rem .5rem}
+.balances{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin-top:.8rem}
+.bal{border-left:4px solid var(--line);padding-left:.6rem}
+.bal b{display:block;font-size:1.35rem}
+.bal span{color:var(--muted);font-size:.82rem}
+.bal.coin{border-color:var(--coin)} .bal.cash{border-color:var(--ok)}
+.price{font-family:Georgia,serif;font-size:2.3rem;font-weight:700}
+canvas{width:100%;height:120px;display:block}
+.hint{color:var(--muted);font-size:.85rem;margin:.4rem 0 0}
+#status{position:sticky;top:0;z-index:5;margin:0 0 .8rem;padding:.6rem .9rem;border-radius:8px;border:1px solid var(--line);background:var(--panel);min-height:2.6rem}
+#status.ok{background:var(--ok-soft);border-color:var(--ok)} #status.err{background:var(--bad-soft);border-color:var(--bad)}
+ul.tx{list-style:none;margin:0;padding:0;font-size:.85rem}
+ul.tx li{padding:.3rem 0;border-bottom:1px dashed var(--line);font-family:ui-monospace,Menlo,Consolas,monospace}
+ul.tx li:last-child{border:0}
+.empty{color:var(--muted);font-style:italic}
+/* the chain strip: the one distinctive piece */
+.chainwrap{overflow-x:auto;padding:1rem .2rem .6rem}
+.chain{display:flex;align-items:stretch;width:max-content;min-width:100%}
+.block{width:250px;flex:none;border:2px solid var(--ink);border-radius:8px;background:var(--panel);padding:.6rem .7rem;position:relative}
+.block.bad{border-color:var(--bad);background:var(--bad-soft)}
+.block h3{margin:0 0 .3rem;font:700 1rem Georgia,serif}
+.kv{font-size:.76rem;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.kv b{color:var(--ink);font-weight:600}
+.link{flex:none;width:44px;display:flex;align-items:center;justify-content:center;position:relative}
+.link::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:3px solid var(--coin)}
+.link.bad::before{border-top:3px dashed var(--bad)}
+.link span{position:relative;background:var(--paper);padding:0 .15rem;font-size:.7rem;color:var(--muted)}
+.me{color:var(--coin);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>EduChain</h1>
+    <p>A practice wallet and exchange on a tiny blockchain. The coin is EDU and the money is pretend.</p>
+  </header>
+
+  <div id="status" role="status" aria-live="polite">Create a wallet to begin.</div>
+
+  <section class="panel" id="walletPanel" aria-label="Your wallet"></section>
+
+  <div class="grid">
+    <div class="stack">
+      <section class="panel" aria-label="Market and trading">
+        <h2>Market</h2>
+        <div class="row" style="justify-content:space-between">
+          <div><div class="price num" id="price">…</div><div class="hint">US dollars per 1 EDU, moves every 3 seconds</div></div>
+        </div>
+        <canvas id="chart" aria-label="Price chart"></canvas>
+        <label for="tradeAmt">Amount of EDU to trade</label>
+        <div class="row">
+          <input id="tradeAmt" type="number" min="1" step="1" value="5" style="max-width:140px">
+          <button class="buy" id="buyBtn">Buy EDU</button>
+          <button class="sell" id="sellBtn">Sell EDU</button>
+        </div>
+        <p class="hint" id="estimate"></p>
+        <p class="hint">Bought coins arrive as a pending transaction. They count as yours once a block is mined.</p>
+      </section>
+
+      <section class="panel" aria-label="Send coins">
+        <h2>Send EDU to another wallet</h2>
+        <label for="toAddr">Recipient address</label>
+        <input id="toAddr" placeholder="40-character address from the other wallet" autocomplete="off">
+        <label for="sendAmt">Amount</label>
+        <div class="row">
+          <input id="sendAmt" type="number" min="1" step="1" value="1" style="max-width:140px">
+          <button id="sendBtn">Sign and send</button>
+        </div>
+        <p class="hint">To try this, open this page in a private window. That creates a second wallet with its own key.</p>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel" aria-label="Mining">
+        <h2>Mine a block</h2>
+        <p class="hint" style="margin-top:0">Mining finds a number (the nonce) that makes the block's hash start with zeros. The miner earns <span id="reward">50</span> EDU.</p>
+        <div class="row"><button class="gold" id="mineBtn">Mine pending transactions</button></div>
+        <h2 style="margin-top:1rem">Waiting to be mined</h2>
+        <div id="pending"></div>
+      </section>
+
+      <section class="panel" aria-label="Chain tools">
+        <h2>Check the chain</h2>
+        <div class="row">
+          <button class="ghost" id="validateBtn">Validate chain</button>
+          <button class="ghost" id="tamperBtn">Tamper with an old block</button>
+          <button class="ghost" id="resetBtn">Reset everything</button>
+        </div>
+        <p class="hint">Tamper, then validate: changing any old data breaks its hash and every link after it.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" style="margin-top:1rem" aria-label="Blockchain">
+    <h2>The blockchain</h2>
+    <p class="hint" style="margin-top:0">Each block stores the hash of the block before it. Newest block is on the right.</p>
+    <div class="chainwrap"><div class="chain" id="chain"></div></div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = s => s.length > 14 ? s.slice(0, 8) + '…' + s.slice(-4) : s;
+const toHex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+const fromHex = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
+const fmt = n => Number(n).toLocaleString(undefined, {maximumFractionDigits: 2});
+
+let wallet = null, exchange = '', market = {price: 0, history: []}, chainData = {chain: [], pending: []}, badBlock = null;
+
+function say(msg, kind) { const s = $('status'); s.textContent = msg; s.className = kind || ''; }
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Request failed');
+  return d;
+}
+
+/* ---------- wallet: keys live in this browser only ---------- */
+async function addressOf(pubHex) {
+  return toHex(await crypto.subtle.digest('SHA-256', fromHex(pubHex))).slice(0, 40);
+}
+async function createWallet() {
+  const kp = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+  const priv = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const pub = toHex(await crypto.subtle.exportKey('raw', kp.publicKey));
+  localStorage.setItem('educhain.wallet', JSON.stringify({priv, pub}));
+  await loadWallet();
+  say('Wallet created. Its private key is stored only in this browser.', 'ok');
+}
+async function loadWallet() {
+  const saved = localStorage.getItem('educhain.wallet');
+  if (!saved) { wallet = null; return renderWallet(); }
+  const {priv, pub} = JSON.parse(saved);
+  const key = await crypto.subtle.importKey('jwk', priv, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
+  wallet = {key, pub, address: await addressOf(pub), bal: null};
+  await api('/api/register', {address: wallet.address});
+  await refresh();
+}
+async function signTx(recipient, amount) {
+  const timestamp = Date.now();
+  const msg = `${wallet.address}|${recipient}|${amount}|${timestamp}`;
+  const sig = await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, wallet.key, new TextEncoder().encode(msg));
+  return {sender: wallet.address, pubkey: wallet.pub, recipient, amount, timestamp, signature: toHex(sig)};
+}
+function wholeNumber(v) {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n <= 0) throw new Error('Enter a whole number greater than 0.');
+  return n;
+}
+
+/* ---------- rendering ---------- */
+function renderWallet() {
+  const p = $('walletPanel');
+  if (!wallet) {
+    p.innerHTML = `<h2>Your wallet</h2><p style="margin-top:0">You have no wallet in this browser yet. Creating one makes a private key that never leaves this page.</p><button id="createBtn">Create wallet</button>`;
+    $('createBtn').onclick = () => run(createWallet);
+    return;
+  }
+  const b = wallet.bal || {confirmed: 0, pending_in: 0, pending_out: 0, spendable: 0, usd: 0};
+  p.innerHTML = `
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Your wallet</h2>
+      <span><button class="ghost" id="copyBtn">Copy address</button> <button class="ghost" id="delBtn">Forget this wallet</button></span></div>
+    <div class="addr" style="margin-top:.5rem">${esc(wallet.address)}</div>
+    <div class="balances">
+      <div class="bal coin"><b class="num">${fmt(b.spendable)} EDU</b><span>You can spend now</span></div>
+      <div class="bal"><b class="num">+${fmt(b.pending_in)} / −${fmt(b.pending_out)}</b><span>Pending in / out (needs mining)</span></div>
+      <div class="bal cash"><b class="num">$${fmt(b.usd)}</b><span>Practice cash</span></div>
+    </div>`;
+  $('copyBtn').onclick = () => navigator.clipboard.writeText(wallet.address).then(() => say('Address copied.', 'ok'));
+  $('delBtn').onclick = () => {
+    if (confirm('This deletes the private key from this browser. Any coins in this wallet become unreachable. Continue?')) {
+      localStorage.removeItem('educhain.wallet'); wallet = null; renderWallet(); say('Wallet removed from this browser.');
+    }
+  };
+}
+function renderMarket() {
+  $('price').textContent = '$' + fmt(market.price);
+  const c = $('chart'), dpr = window.devicePixelRatio || 1;
+  c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr;
+  const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  const h = market.history; if (h.length < 2) return;
+  const lo = Math.min(...h), hi = Math.max(...h), span = (hi - lo) || 1;
+  g.lineWidth = 2 * dpr; g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--coin').trim() || '#b9780f';
+  g.beginPath();
+  h.forEach((v, i) => {
+    const x = i / (h.length - 1) * c.width, y = c.height - 8 * dpr - (v - lo) / span * (c.height - 16 * dpr);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  });
+  g.stroke();
+  const n = Number($('tradeAmt').value);
+  $('estimate').textContent = Number.isInteger(n) && n > 0 ? `${n} EDU is about $${fmt(n * market.price)} at the current price.` : '';
+}
+function txLine(t) {
+  const who = a => a === 'SYSTEM' ? 'reward' : a === exchange ? 'exchange' : (wallet && a === wallet.address ? '<span class="me">you</span>' : esc(short(a)));
+  return `<li>${who(t.sender)} → ${who(t.recipient)}: ${fmt(t.amount)}</li>`;
+}
+function renderPending() {
+  const p = chainData.pending;
+  $('pending').innerHTML = p.length ? `<ul class="tx">${p.map(txLine).join('')}</ul>` : `<p class="empty">Nothing waiting. Buy or send some EDU first.</p>`;
+}
+function renderChain() {
+  const ch = chainData.chain;
+  $('chain').innerHTML = ch.map((b, i) => {
+    const linkBroken = i > 0 && b.previous_hash !== ch[i - 1].hash;
+    const link = i > 0 ? `<div class="link ${linkBroken ? 'bad' : ''}" title="${linkBroken ? 'Link broken' : 'Linked'}"><span>${linkBroken ? 'broken' : 'hash'}</span></div>` : '';
+    return `${link}<div class="block ${badBlock === i ? 'bad' : ''}">
+      <h3>Block ${b.index}</h3>
+      <div class="kv"><b>hash</b> ${esc(short(b.hash))}</div>
+      <div class="kv"><b>previous</b> ${esc(short(b.previous_hash))}</div>
+      <div class="kv"><b>nonce</b> ${b.nonce}</div>
+      <ul class="tx" style="margin-top:.4rem">${b.transactions.map(txLine).join('')}</ul></div>`;
+  }).join('');
+  const w = $('chain').parentElement; w.scrollLeft = w.scrollWidth;
+}
+
+/* ---------- data refresh ---------- */
+async function refresh() {
+  try {
+    const [m, c] = await Promise.all([api('/api/market'), api('/api/chain')]);
+    market = m; chainData = c;
+    if (wallet) wallet.bal = await api('/api/balance/' + wallet.address);
+  } catch (e) { return; }
+  renderMarket(); renderPending(); renderChain(); renderWallet();
+}
+async function run(fn) {
+  try { await fn(); await refresh(); } catch (e) { say(e.message, 'err'); }
+}
+const needWallet = () => { if (!wallet) throw new Error('Create a wallet first.'); };
+
+/* ---------- actions ---------- */
+$('buyBtn').onclick = () => run(async () => {
+  needWallet(); const n = wholeNumber($('tradeAmt').value);
+  const r = await api('/api/buy', {address: wallet.address, amount: n});
+  say(`Bought ${n} EDU for $${fmt(r.cost)}. Mine a block to confirm it.`, 'ok');
+});
+$('sellBtn').onclick = () => run(async () => {
+  needWallet(); const n = wholeNumber($('tradeAmt').value);
+  const r = await api('/api/sell', await signTx(exchange, n));
+  say(`Sold ${n} EDU for $${fmt(r.proceeds)}. The coins move to the exchange once a block is mined.`, 'ok');
+});
+$('sendBtn').onclick = () => run(async () => {
+  needWallet(); const n = wholeNumber($('sendAmt').value);
+  const to = $('toAddr').value.trim().toLowerCase();
+  await api('/api/transaction', await signTx(to, n));
+  say(`Signed and sent ${n} EDU. It is pending until a block is mined.`, 'ok');
+});
+$('mineBtn').onclick = () => run(async () => {
+  needWallet(); say('Mining…'); await new Promise(r => setTimeout(r, 30));
+  const r = await api('/api/mine', {address: wallet.address});
+  badBlock = null; say(`Block ${r.index} mined after ${fmt(r.nonce)} tries. You earned the reward.`, 'ok');
+});
+$('validateBtn').onclick = () => run(async () => {
+  const r = await api('/api/validate');
+  const m = /Block (\d+)/.exec(r.message); badBlock = r.valid || !m ? null : Number(m[1]);
+  say(r.message, r.valid ? 'ok' : 'err');
+});
+$('tamperBtn').onclick = () => run(async () => {
+  const r = await api('/api/tamper', {});
+  say(`Block ${r.block} was secretly edited. Press "Validate chain" to see what happens.`);
+});
+$('resetBtn').onclick = () => run(async () => {
+  if (!confirm('Reset the whole chain, balances and practice cash?')) return;
+  await api('/api/reset', {}); badBlock = null;
+  if (wallet) await api('/api/register', {address: wallet.address});
+  say('Everything reset to a fresh chain.', 'ok');
+});
+$('tradeAmt').oninput = renderMarket;
+window.addEventListener('resize', renderMarket);
+
+(async () => {
+  try {
+    exchange = (await api('/api/info')).exchange;
+    const info = await api('/api/info'); $('reward').textContent = info.reward;
+    await loadWallet();
+    await refresh();
+    if (wallet) say('Wallet loaded. Try buying some EDU, then mine a block.');
+    setInterval(refresh, 3000);
+  } catch (e) { say('Cannot reach the server. Is "python app.py" running?', 'err'); }
+})();
+</script>
+</body>
+</html>
